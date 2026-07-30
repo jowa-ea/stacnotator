@@ -67,6 +67,41 @@ export const TaskAssignmentModal = ({
     setTasksPerUser((prev) => ({ ...prev, [userId]: Math.max(1, count) }));
   };
 
+  const orgNames = useMemo(() => {
+    const set = new Set<string>();
+    campaignUsers.forEach((u) => {
+      if (u.organization_name) set.add(u.organization_name);
+    });
+    return Array.from(set).sort();
+  }, [campaignUsers]);
+
+  const groupNames = useMemo(() => {
+    const set = new Set<string>();
+    campaignUsers.forEach((u) => (u.group_names ?? []).forEach((g) => set.add(g)));
+    return Array.from(set).sort();
+  }, [campaignUsers]);
+
+  const selectUserIds = (ids: string[]) => {
+    setSelectedUsers((prev) => Array.from(new Set([...prev, ...ids])));
+    setTasksPerUser((prev) => {
+      const next = { ...prev };
+      ids.forEach((id) => {
+        if (next[id] === undefined) next[id] = 10;
+      });
+      return next;
+    });
+  };
+
+  const selectByOrganization = (orgName: string) =>
+    selectUserIds(
+      campaignUsers.filter((u) => u.organization_name === orgName).map((u) => u.user.id)
+    );
+
+  const selectByGroup = (groupName: string) =>
+    selectUserIds(
+      campaignUsers.filter((u) => (u.group_names ?? []).includes(groupName)).map((u) => u.user.id)
+    );
+
   const generateAssignments = (): { [taskId: number]: string[] } => {
     if (selectedUsers.length === 0) return {};
 
@@ -173,6 +208,31 @@ export const TaskAssignmentModal = ({
                 {selectedUsers.length === campaignUsers.length ? 'Deselect All' : 'Select All'}
               </button>
 
+              {(orgNames.length > 0 || groupNames.length > 0) && (
+                <div className="flex flex-wrap gap-2 mb-3">
+                  {orgNames.map((name) => (
+                    <button
+                      key={`org-${name}`}
+                      type="button"
+                      onClick={() => selectByOrganization(name)}
+                      className="text-xs px-2 py-1 rounded-full border border-neutral-300 text-neutral-700 hover:bg-neutral-50"
+                    >
+                      + {name}
+                    </button>
+                  ))}
+                  {groupNames.map((name) => (
+                    <button
+                      key={`group-${name}`}
+                      type="button"
+                      onClick={() => selectByGroup(name)}
+                      className="text-xs px-2 py-1 rounded-full border border-purple-300 text-purple-700 hover:bg-purple-50"
+                    >
+                      + {name}
+                    </button>
+                  ))}
+                </div>
+              )}
+
               <div className="space-y-2 max-h-96 overflow-y-auto border border-neutral-300 rounded-lg p-3">
                 {campaignUsers.map((user) => (
                   <div
@@ -197,6 +257,16 @@ export const TaskAssignmentModal = ({
                             Authoritative Reviewer
                           </span>
                         )}
+                        {user.organization_name && (
+                          <span className="text-xs text-neutral-500 ml-2">
+                            {user.organization_name}
+                          </span>
+                        )}
+                        {user.group_names?.map((name) => (
+                          <span key={name} className="text-xs text-purple-600 ml-2">
+                            {name}
+                          </span>
+                        ))}
                       </div>
                     </label>
 

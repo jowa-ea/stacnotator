@@ -233,7 +233,7 @@ class TestAddUsersToCampaignBulk:
         u1, u2 = uuid4(), uuid4()
         found_user = MagicMock()
         found_user.id = u1
-        db.scalars.return_value.all.return_value = [found_user]
+        _stub_scalars(db, [[found_user]])
 
         with pytest.raises(HTTPException) as exc_info:
             add_users_to_campaign_bulk(db, 1, [u1, u2])
@@ -243,7 +243,7 @@ class TestAddUsersToCampaignBulk:
         db = _mock_db()
         u1, u2 = uuid4(), uuid4()
         user_a, user_b = MagicMock(id=u1), MagicMock(id=u2)
-        db.scalars.return_value.all.return_value = [user_a, user_b]
+        _stub_scalars(db, [[user_a, user_b], []])
 
         add_users_to_campaign_bulk(db, campaign_id=42, user_ids=[u1, u2])
 
@@ -257,6 +257,39 @@ class TestAddUsersToCampaignBulk:
             assert m.is_authorative_reviewer is False
         assert {m.user_id for m in memberships} == {u1, u2}
         db.commit.assert_called_once()
+
+    def test_existing_members_are_skipped_not_duplicated(self):
+        """A user already on the campaign should be silently skipped, not
+        re-inserted (which would violate the CampaignUser composite PK)."""
+        db = _mock_db()
+        u1, u2 = uuid4(), uuid4()
+        user_a, user_b = MagicMock(id=u1), MagicMock(id=u2)
+        # First scalars() call resolves Users, second resolves already-members.
+        _stub_scalars(db, [[user_a, user_b], [u1]])
+
+        add_users_to_campaign_bulk(db, campaign_id=42, user_ids=[u1, u2])
+
+        memberships = db.add_all.call_args[0][0]
+        assert {m.user_id for m in memberships} == {u2}
+
+    def test_organization_id_expands_to_org_members(self):
+        db = _mock_db()
+        u1 = uuid4()
+        user_a = MagicMock(id=u1)
+        org_id = uuid4()
+        _stub_scalars(db, [[user_a], []])
+
+        with patch(
+            "src.campaigns.service.organizations_service.resolve_member_user_ids",
+            return_value=[u1],
+        ) as mock_resolve:
+            add_users_to_campaign_bulk(db, campaign_id=42, user_ids=[], organization_id=org_id)
+
+        mock_resolve.assert_called_once_with(
+            db, user_ids=[], organization_id=org_id, group_id=None
+        )
+        memberships = db.add_all.call_args[0][0]
+        assert {m.user_id for m in memberships} == {u1}
 
 
 class TestDeleteCampaign:

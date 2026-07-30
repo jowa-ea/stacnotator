@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { PlatformUsersTable } from '~/features/settings/components/PlatformUsersTable';
+import { OrganizationsAdminPanel } from '~/features/organizations/ui/OrganizationsAdminPanel';
 import { LoadingSpinner } from 'src/shared/ui/LoadingSpinner';
 import { LoadingOverlay } from 'src/shared/ui/LoadingOverlay';
 import { Button, Field, Input } from '~/shared/ui/forms';
@@ -26,7 +27,7 @@ import { FadeIn } from '~/shared/ui/motion';
 import { handleError } from '~/shared/utils/errorHandler';
 
 export const SettingsPage = () => {
-  const [activeTab, setActiveTab] = useState<'profile' | 'users'>('profile');
+  const [activeTab, setActiveTab] = useState<'profile' | 'users' | 'organizations'>('profile');
   const [users, setUsers] = useState<UserOutDetailed[]>([]);
   const [isPageLoading, setIsPageLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -364,6 +365,19 @@ export const SettingsPage = () => {
                   User management
                 </button>
               )}
+              {account.is_admin && (
+                <button
+                  onClick={() => setActiveTab('organizations')}
+                  className={`px-1 py-3 border-b-2 transition-colors ${
+                    activeTab === 'organizations'
+                      ? 'border-brand-600 text-brand-700 font-medium'
+                      : 'border-transparent text-neutral-500 hover:text-brand-700'
+                  }`}
+                  type="button"
+                >
+                  Organizations
+                </button>
+              )}
             </div>
 
             <div className="p-6">
@@ -584,6 +598,15 @@ export const SettingsPage = () => {
                       onRevokeVisitor={handleRevokeVisitor}
                       loading={isPageLoading}
                     />
+                  </section>
+                </div>
+              )}
+
+              {activeTab === 'organizations' && account.is_admin && (
+                <div>
+                  <section className={sectionCls}>
+                    <h2 className="section-heading">Organizations</h2>
+                    <OrganizationsAdminPanel />
                   </section>
                 </div>
               )}

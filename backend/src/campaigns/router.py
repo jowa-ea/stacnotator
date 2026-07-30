@@ -109,7 +109,13 @@ def add_users_to_campaign(
     db: Session = Depends(get_db),
     campaign: Campaign = Depends(require_campaign_admin),
 ):
-    service.add_users_to_campaign_bulk(db, campaign.id, users_to_assign.user_ids)
+    service.add_users_to_campaign_bulk(
+        db,
+        campaign.id,
+        users_to_assign.user_ids,
+        organization_id=users_to_assign.organization_id,
+        group_id=users_to_assign.group_id,
+    )
 
 
 @router.get("/{campaign_id}/detailed", response_model=CampaignOutFull)

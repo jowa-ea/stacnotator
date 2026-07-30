@@ -4,6 +4,8 @@ import { handleError } from '~/shared/utils/errorHandler';
 import {
   addUsersToCampaign,
   getCampaignUsers,
+  listGroups,
+  listOrganizations,
   listUsers,
   makeUserCampaignAdmin,
   demoteCampaignAdmin,
@@ -11,8 +13,12 @@ import {
   demoteAuthorativeReviewer,
   removeUserFromCampaign,
   type CampaignUserOut,
+  type OrganizationGroupOut,
+  type OrganizationOut,
   type UserOutDetailed,
 } from '~/api/client';
+
+type AddMode = 'user' | 'organization' | 'group';
 
 interface CampaignUsersSectionProps {
   campaignId: number;
@@ -34,11 +40,36 @@ export const CampaignUsersSection = ({
   const [selectedUserId, setSelectedUserId] = useState('');
   const [addingUser, setAddingUser] = useState(false);
 
+  const [addMode, setAddMode] = useState<AddMode>('user');
+  const [organizations, setOrganizations] = useState<OrganizationOut[]>([]);
+  const [selectedOrgId, setSelectedOrgId] = useState('');
+  const [groups, setGroups] = useState<OrganizationGroupOut[]>([]);
+  const [selectedGroupId, setSelectedGroupId] = useState('');
+
   useEffect(() => {
     loadUsers();
     loadAllUsers();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- loadUsers/loadAllUsers are stable callbacks that depend on campaignId
+    loadOrganizations();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- loadUsers/loadAllUsers/loadOrganizations are stable callbacks that depend on campaignId
   }, [campaignId]);
+
+  useEffect(() => {
+    if (addMode !== 'group' || !selectedOrgId) {
+      setGroups([]);
+      setSelectedGroupId('');
+      return;
+    }
+    const loadGroups = async () => {
+      const { data, error } = await listGroups({ path: { organization_id: selectedOrgId } });
+      if (error) {
+        handleError(error, 'Failed to load groups', { showUser: false });
+        return;
+      }
+      setGroups(data ?? []);
+      setSelectedGroupId('');
+    };
+    loadGroups();
+  }, [addMode, selectedOrgId]);
 
   const loadUsers = async () => {
     try {
@@ -65,37 +96,67 @@ export const CampaignUsersSection = ({
     }
   };
 
-  const handleAddUser = async () => {
-    if (!selectedUserId) {
-      const msg = 'Please select a user';
-      setError(msg);
-      onError?.(msg);
-      return;
+  const loadOrganizations = async () => {
+    try {
+      const { data } = await listOrganizations();
+      setOrganizations(data || []);
+    } catch (err) {
+      handleError(err, 'Failed to load organizations', { showUser: false });
     }
+  };
 
-    const selectedUser = allUsers.find((u) => u.id === selectedUserId);
-    if (!selectedUser) {
-      const msg = 'Selected user not found';
-      setError(msg);
-      onError?.(msg);
-      return;
+  const handleAdd = async () => {
+    let body: { user_ids?: string[]; organization_id?: string; group_id?: string };
+    let successLabel: string;
+
+    if (addMode === 'user') {
+      const selectedUser = allUsers.find((u) => u.id === selectedUserId);
+      if (!selectedUser) {
+        const msg = 'Please select a user';
+        setError(msg);
+        onError?.(msg);
+        return;
+      }
+      body = { user_ids: [selectedUser.id] };
+      successLabel = `${selectedUser.display_name} added to campaign`;
+    } else if (addMode === 'organization') {
+      const org = organizations.find((o) => o.id === selectedOrgId);
+      if (!org) {
+        const msg = 'Please select an organization';
+        setError(msg);
+        onError?.(msg);
+        return;
+      }
+      body = { organization_id: org.id };
+      successLabel = `${org.name}'s members added to campaign`;
+    } else {
+      const group = groups.find((g) => g.id === selectedGroupId);
+      if (!group) {
+        const msg = 'Please select a group';
+        setError(msg);
+        onError?.(msg);
+        return;
+      }
+      body = { group_id: group.id };
+      successLabel = `${group.name}'s members added to campaign`;
     }
 
     try {
       setAddingUser(true);
       await addUsersToCampaign({
         path: { campaign_id: campaignId },
-        body: { user_ids: [selectedUser.id] },
+        body,
       });
 
-      // Reload users to get the updated list with the new user
+      // Reload users to get the updated list with the new members
       await loadUsers();
 
       setSelectedUserId('');
-      const msg = `${selectedUser.display_name} added to campaign`;
-      onSuccess?.(msg);
+      setSelectedOrgId('');
+      setSelectedGroupId('');
+      onSuccess?.(successLabel);
     } catch (err) {
-      const message = handleError(err, 'Failed to add user. Please try again.', {
+      const message = handleError(err, 'Failed to add to campaign. Please try again.', {
         showUser: false,
       });
       setError(message);
@@ -229,33 +290,119 @@ export const CampaignUsersSection = ({
 
   return (
     <div>
-      {/* Add user */}
+      {/* Add user / organization / group */}
       <section className={sectionCls}>
         <div>
-          <h2 className="section-heading">Add user</h2>
+          <h2 className="section-heading">Add to campaign</h2>
           <p className="section-description">
-            Add a platform user to this campaign. They can then be assigned tasks and roles.
+            Add an individual user, or bulk-add everyone in an organization or user group. Added
+            members can then be assigned tasks and roles.
           </p>
         </div>
-        <div className="flex gap-3 items-end">
-          <Field label="Select user" className="flex-1">
-            <Select
-              value={selectedUserId}
-              onChange={(e) => setSelectedUserId(e.target.value)}
-              disabled={addingUser || availableUsers.length === 0}
+
+        <div className="flex rounded-md border border-neutral-300 p-0.5 text-sm w-fit">
+          {(['user', 'organization', 'group'] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              className={`rounded px-3 py-1.5 font-medium transition-colors ${
+                addMode === m ? 'bg-brand-600 text-white' : 'text-neutral-600 hover:bg-neutral-50'
+              }`}
+              onClick={() => setAddMode(m)}
             >
-              <option value="">
-                {availableUsers.length === 0 ? 'No users available' : 'Select a user…'}
-              </option>
-              {availableUsers.map((user) => (
-                <option key={user.id} value={user.id}>
-                  {user.display_name} ({user.email})
+              {m === 'user' ? 'Individual user' : m === 'organization' ? 'Organization' : 'Group'}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex gap-3 items-end">
+          {addMode === 'user' && (
+            <Field label="Select user" className="flex-1">
+              <Select
+                value={selectedUserId}
+                onChange={(e) => setSelectedUserId(e.target.value)}
+                disabled={addingUser || availableUsers.length === 0}
+              >
+                <option value="">
+                  {availableUsers.length === 0 ? 'No users available' : 'Select a user…'}
                 </option>
-              ))}
-            </Select>
-          </Field>
-          <Button onClick={handleAddUser} disabled={addingUser || !selectedUserId}>
-            {addingUser ? 'Adding…' : 'Add user'}
+                {availableUsers.map((user) => (
+                  <option key={user.id} value={user.id}>
+                    {user.display_name} ({user.email})
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
+
+          {addMode === 'organization' && (
+            <Field label="Select organization" className="flex-1">
+              <Select
+                value={selectedOrgId}
+                onChange={(e) => setSelectedOrgId(e.target.value)}
+                disabled={addingUser || organizations.length === 0}
+              >
+                <option value="">
+                  {organizations.length === 0 ? 'No organizations available' : 'Select an organization…'}
+                </option>
+                {organizations.map((org) => (
+                  <option key={org.id} value={org.id}>
+                    {org.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
+
+          {addMode === 'group' && (
+            <>
+              <Field label="Organization" className="flex-1">
+                <Select
+                  value={selectedOrgId}
+                  onChange={(e) => setSelectedOrgId(e.target.value)}
+                  disabled={addingUser || organizations.length === 0}
+                >
+                  <option value="">Select an organization…</option>
+                  {organizations.map((org) => (
+                    <option key={org.id} value={org.id}>
+                      {org.name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="Group" className="flex-1">
+                <Select
+                  value={selectedGroupId}
+                  onChange={(e) => setSelectedGroupId(e.target.value)}
+                  disabled={addingUser || !selectedOrgId || groups.length === 0}
+                >
+                  <option value="">
+                    {!selectedOrgId
+                      ? 'Select an organization first'
+                      : groups.length === 0
+                        ? 'No groups in this organization'
+                        : 'Select a group…'}
+                  </option>
+                  {groups.map((group) => (
+                    <option key={group.id} value={group.id}>
+                      {group.name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            </>
+          )}
+
+          <Button
+            onClick={handleAdd}
+            disabled={
+              addingUser ||
+              (addMode === 'user' && !selectedUserId) ||
+              (addMode === 'organization' && !selectedOrgId) ||
+              (addMode === 'group' && !selectedGroupId)
+            }
+          >
+            {addingUser ? 'Adding…' : 'Add'}
           </Button>
         </div>
       </section>
@@ -284,6 +431,9 @@ export const CampaignUsersSection = ({
                     Email
                   </th>
                   <th className="px-4 py-3 text-left text-[11px] font-medium text-neutral-600 uppercase tracking-wider">
+                    Organization / group
+                  </th>
+                  <th className="px-4 py-3 text-left text-[11px] font-medium text-neutral-600 uppercase tracking-wider">
                     Role
                   </th>
                   <th className="px-4 py-3 text-right text-[11px] font-medium text-neutral-600 uppercase tracking-wider">
@@ -298,6 +448,27 @@ export const CampaignUsersSection = ({
                       {user.user.display_name}
                     </td>
                     <td className="px-4 py-3 text-xs text-neutral-500">{user.user.email}</td>
+                    <td className="px-4 py-3">
+                      <div className="flex flex-wrap gap-1">
+                        {user.organization_name && (
+                          <span className="inline-flex items-center px-2 py-0.5 text-[11px] font-medium rounded-full bg-neutral-50 text-neutral-700 border border-neutral-200">
+                            {user.organization_name}
+                          </span>
+                        )}
+                        {user.group_names?.map((name) => (
+                          <span
+                            key={name}
+                            className="inline-flex items-center px-2 py-0.5 text-[11px] font-medium rounded-full bg-purple-50 text-purple-800 border border-purple-200"
+                          >
+                            {name}
+                          </span>
+                        ))}
+                        {!user.organization_name &&
+                          (!user.group_names || user.group_names.length === 0) && (
+                            <span className="text-xs text-neutral-400">-</span>
+                          )}
+                      </div>
+                    </td>
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap gap-1">
                         <span

@@ -39,6 +39,9 @@ from src.campaigns.schemas import (
 from src.database import SessionLocal
 from src.imagery.models import ImageryCollection, ImagerySlice, ImagerySource, ImageryView
 from src.imagery.service import create_imagery_from_editor_state, re_register_stac_collections
+from src.organizations import service as organizations_service
+from src.organizations.models import STATUS_APPROVED as ORGANIZATION_STATUS_APPROVED
+from src.organizations.models import GroupUser, Organization, OrganizationGroup, OrganizationUser
 from src.timeseries.models import TimeSeries
 from src.timeseries.service import _add_timeseries_entry_to_layout
 
@@ -76,7 +79,10 @@ def get_campaign_users_with_roles(db: Session, campaign_id: int) -> list[Campaig
         campaign_id: ID of the campaign
 
     Returns:
-        List of campaign user associations with user data loaded
+        List of campaign user associations with user data loaded. Each result
+        also carries `organization_name`/`group_names` (set here, not mapped
+        columns) so the frontend can group/filter allocation targets by org
+        or group without extra round-trips.
     """
     stmt = (
         select(CampaignUser)
@@ -84,7 +90,39 @@ def get_campaign_users_with_roles(db: Session, campaign_id: int) -> list[Campaig
         .options(joinedload(CampaignUser.user))
     )
 
-    return db.scalars(stmt).unique().all()
+    campaign_users = db.scalars(stmt).unique().all()
+
+    user_ids = [cu.user_id for cu in campaign_users]
+    org_name_by_user: dict[UUID, str] = {}
+    group_names_by_user: dict[UUID, list[str]] = {}
+
+    if user_ids:
+        org_rows = db.execute(
+            select(OrganizationUser.user_id, Organization.name)
+            .join(Organization, Organization.id == OrganizationUser.organization_id)
+            .where(
+                OrganizationUser.user_id.in_(user_ids),
+                OrganizationUser.status == ORGANIZATION_STATUS_APPROVED,
+            )
+        ).all()
+        for user_id, org_name in org_rows:
+            # A user may belong to more than one approved org; this is a
+            # display hint only, so an arbitrary but stable pick is fine.
+            org_name_by_user.setdefault(user_id, org_name)
+
+        group_rows = db.execute(
+            select(GroupUser.user_id, OrganizationGroup.name)
+            .join(OrganizationGroup, OrganizationGroup.id == GroupUser.group_id)
+            .where(GroupUser.user_id.in_(user_ids))
+        ).all()
+        for user_id, group_name in group_rows:
+            group_names_by_user.setdefault(user_id, []).append(group_name)
+
+    for cu in campaign_users:
+        cu.organization_name = org_name_by_user.get(cu.user_id)
+        cu.group_names = group_names_by_user.get(cu.user_id, [])
+
+    return campaign_users
 
 
 def list_campaigns_with_user_roles(db: Session, user_id: UUID) -> list[dict]:
@@ -388,21 +426,44 @@ def add_users_to_campaign_bulk(
     db: Session,
     campaign_id: int,
     user_ids: list[UUID],
+    *,
+    organization_id: UUID | None = None,
+    group_id: UUID | None = None,
 ) -> None:
     """
-    Add multiple users to a campaign by email addresses.
-    All users are added with MEMBER role.
+    Add multiple users to a campaign. All users are added with MEMBER role.
+
+    `organization_id`/`group_id` expand to that organization's approved
+    members / that group's members (in addition to any explicit `user_ids`)
+    so an admin can add "everyone in Kenya Training" in one call. Users
+    already on the campaign are silently skipped rather than erroring.
     """
-    stmt = select(User).where(User.id.in_(user_ids))
+    resolved_user_ids = organizations_service.resolve_member_user_ids(
+        db,
+        user_ids=user_ids,
+        organization_id=organization_id,
+        group_id=group_id,
+    )
+
+    stmt = select(User).where(User.id.in_(resolved_user_ids))
     users = db.scalars(stmt).all()
 
     found_user_ids = {user.id for user in users}
-    missing_user_ids = set(user_ids) - found_user_ids
+    missing_user_ids = set(resolved_user_ids) - found_user_ids
     if missing_user_ids:
         raise HTTPException(
             status_code=404,
             detail=f"Users not found with IDs: {', '.join(str(uid) for uid in missing_user_ids)}",
         )
+
+    existing_member_ids = set(
+        db.scalars(
+            select(CampaignUser.user_id).where(
+                CampaignUser.campaign_id == campaign_id,
+                CampaignUser.user_id.in_(resolved_user_ids),
+            )
+        ).all()
+    )
 
     campaign_users = [
         CampaignUser(
@@ -412,6 +473,7 @@ def add_users_to_campaign_bulk(
             is_authorative_reviewer=False,
         )
         for user in users
+        if user.id not in existing_member_ids
     ]
 
     db.add_all(campaign_users)

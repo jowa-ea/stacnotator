@@ -193,6 +193,8 @@ class CampaignUserOut(BaseModel):
     user: UserOut
     is_admin: bool
     is_authorative_reviewer: bool
+    organization_name: str | None = None
+    group_names: list[str] = []
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -203,7 +205,9 @@ class CampaignUserOut(BaseModel):
 
 
 class AssignUsersToCampaignRequest(BaseModel):
-    user_ids: list[UUID]
+    user_ids: list[UUID] = []
+    organization_id: UUID | None = None
+    group_id: UUID | None = None
 
 
 class CampaignsListResponse(BaseModel):

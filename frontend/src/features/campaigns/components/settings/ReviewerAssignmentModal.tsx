@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { CampaignUserOut } from '~/api/client';
 import { handleError } from '~/shared/utils/errorHandler';
 
@@ -38,6 +38,20 @@ export function ReviewerAssignmentModal({
   const [selectedReviewers, setSelectedReviewers] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
 
+  const orgNames = useMemo(() => {
+    const set = new Set<string>();
+    campaignUsers.forEach((u) => {
+      if (u.organization_name) set.add(u.organization_name);
+    });
+    return Array.from(set).sort();
+  }, [campaignUsers]);
+
+  const groupNames = useMemo(() => {
+    const set = new Set<string>();
+    campaignUsers.forEach((u) => (u.group_names ?? []).forEach((g) => set.add(g)));
+    return Array.from(set).sort();
+  }, [campaignUsers]);
+
   if (!show) return null;
 
   const toggleReviewer = (userId: string) => {
@@ -53,6 +67,20 @@ export function ReviewerAssignmentModal({
       setSelectedReviewers(campaignUsers.map((u) => u.user.id));
     }
   };
+
+  const selectReviewerIds = (ids: string[]) => {
+    setSelectedReviewers((prev) => Array.from(new Set([...prev, ...ids])));
+  };
+
+  const selectByOrganization = (orgName: string) =>
+    selectReviewerIds(
+      campaignUsers.filter((u) => u.organization_name === orgName).map((u) => u.user.id)
+    );
+
+  const selectByGroup = (groupName: string) =>
+    selectReviewerIds(
+      campaignUsers.filter((u) => (u.group_names ?? []).includes(groupName)).map((u) => u.user.id)
+    );
 
   const handleSubmit = async () => {
     setLoading(true);
@@ -214,6 +242,31 @@ export function ReviewerAssignmentModal({
               {selectedReviewers.length === campaignUsers.length ? 'Deselect All' : 'Select All'}
             </button>
 
+            {(orgNames.length > 0 || groupNames.length > 0) && (
+              <div className="flex flex-wrap gap-2 mb-3">
+                {orgNames.map((name) => (
+                  <button
+                    key={`org-${name}`}
+                    type="button"
+                    onClick={() => selectByOrganization(name)}
+                    className="text-xs px-2 py-1 rounded-full border border-neutral-300 text-neutral-700 hover:bg-neutral-50"
+                  >
+                    + {name}
+                  </button>
+                ))}
+                {groupNames.map((name) => (
+                  <button
+                    key={`group-${name}`}
+                    type="button"
+                    onClick={() => selectByGroup(name)}
+                    className="text-xs px-2 py-1 rounded-full border border-purple-300 text-purple-700 hover:bg-purple-50"
+                  >
+                    + {name}
+                  </button>
+                ))}
+              </div>
+            )}
+
             <div className="space-y-2 max-h-64 overflow-y-auto border border-neutral-300 rounded-lg p-3">
               {campaignUsers.map((cu) => (
                 <label
@@ -237,6 +290,14 @@ export function ReviewerAssignmentModal({
                         Authoritative Reviewer
                       </span>
                     )}
+                    {cu.organization_name && (
+                      <span className="text-xs text-neutral-500 ml-2">{cu.organization_name}</span>
+                    )}
+                    {cu.group_names?.map((name) => (
+                      <span key={name} className="text-xs text-purple-600 ml-2">
+                        {name}
+                      </span>
+                    ))}
                   </div>
                 </label>
               ))}

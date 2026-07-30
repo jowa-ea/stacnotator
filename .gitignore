@@ -1,3 +1,6 @@
+# Local portable devtools (e.g. Node.js downloaded without admin rights)
+.tools/
+
 # Environment files
 .env
 .env.*

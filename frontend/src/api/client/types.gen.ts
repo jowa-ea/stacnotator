@@ -399,7 +399,15 @@ export type AssignUsersToCampaignRequest = {
     /**
      * User Ids
      */
-    user_ids: Array<string>;
+    user_ids?: Array<string>;
+    /**
+     * Organization Id
+     */
+    organization_id?: string | null;
+    /**
+     * Group Id
+     */
+    group_id?: string | null;
 };
 
 /**
@@ -843,6 +851,14 @@ export type CampaignUserOut = {
      * Is Authorative Reviewer
      */
     is_authorative_reviewer: boolean;
+    /**
+     * Organization Name
+     */
+    organization_name?: string | null;
+    /**
+     * Group Names
+     */
+    group_names?: Array<string>;
 };
 
 /**
@@ -1001,6 +1017,16 @@ export type CollectionStacConfigOut = {
 };
 
 /**
+ * CreateGroupRequest
+ */
+export type CreateGroupRequest = {
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
  * DeleteAnnotationTasksRequest
  *
  * Request to delete multiple annotation tasks.
@@ -1067,6 +1093,27 @@ export type GeometryOut = {
      * Geometry
      */
     geometry: string;
+};
+
+/**
+ * GroupMembersRequest
+ */
+export type GroupMembersRequest = {
+    /**
+     * User Ids
+     */
+    user_ids: Array<string>;
+};
+
+/**
+ * GroupMembershipOut
+ */
+export type GroupMembershipOut = {
+    /**
+     * Group Id
+     */
+    group_id: string;
+    user: UserOut;
 };
 
 /**
@@ -1453,6 +1500,66 @@ export type NamedVizParamsOut = {
 };
 
 /**
+ * OrganizationGroupOut
+ */
+export type OrganizationGroupOut = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Organization Id
+     */
+    organization_id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+};
+
+/**
+ * OrganizationMembershipOut
+ */
+export type OrganizationMembershipOut = {
+    organization: OrganizationOut;
+    user: UserOut;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Is Admin
+     */
+    is_admin: boolean;
+};
+
+/**
+ * OrganizationOut
+ */
+export type OrganizationOut = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+};
+
+/**
  * PairwiseAgreement
  *
  * Agreement percentage between two annotators.
@@ -1474,6 +1581,26 @@ export type PairwiseAgreement = {
      * Shared Tasks
      */
     shared_tasks: number;
+};
+
+/**
+ * RequestOrganizationRequest
+ *
+ * Request to join an existing organization, or request a brand-new one.
+ */
+export type RequestOrganizationRequest = {
+    /**
+     * Mode
+     */
+    mode: 'new' | 'join';
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Organization Id
+     */
+    organization_id?: string | null;
 };
 
 /**
@@ -4281,3 +4408,417 @@ export type RegisterMosaicResponses = {
 };
 
 export type RegisterMosaicResponse = RegisterMosaicResponses[keyof RegisterMosaicResponses];
+
+export type RequestOrganizationData = {
+    body: RequestOrganizationRequest;
+    path?: never;
+    query?: never;
+    url: '/api/organizations/request';
+};
+
+export type RequestOrganizationErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RequestOrganizationError = RequestOrganizationErrors[keyof RequestOrganizationErrors];
+
+export type RequestOrganizationResponses = {
+    /**
+     * Successful Response
+     */
+    201: OrganizationMembershipOut;
+};
+
+export type RequestOrganizationResponse = RequestOrganizationResponses[keyof RequestOrganizationResponses];
+
+export type ListOrganizationsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/organizations';
+};
+
+export type ListOrganizationsResponses = {
+    /**
+     * Response Listorganizations
+     *
+     * Successful Response
+     */
+    200: Array<OrganizationOut>;
+};
+
+export type ListOrganizationsResponse = ListOrganizationsResponses[keyof ListOrganizationsResponses];
+
+export type ListPendingOrganizationsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/organizations/pending';
+};
+
+export type ListPendingOrganizationsResponses = {
+    /**
+     * Response Listpendingorganizations
+     *
+     * Successful Response
+     */
+    200: Array<OrganizationOut>;
+};
+
+export type ListPendingOrganizationsResponse = ListPendingOrganizationsResponses[keyof ListPendingOrganizationsResponses];
+
+export type ListMyMembershipsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/organizations/mine';
+};
+
+export type ListMyMembershipsResponses = {
+    /**
+     * Response Listmymemberships
+     *
+     * Successful Response
+     */
+    200: Array<OrganizationMembershipOut>;
+};
+
+export type ListMyMembershipsResponse = ListMyMembershipsResponses[keyof ListMyMembershipsResponses];
+
+export type ApproveOrganizationData = {
+    body?: never;
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: string;
+    };
+    query?: never;
+    url: '/api/organizations/{organization_id}/approve';
+};
+
+export type ApproveOrganizationErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ApproveOrganizationError = ApproveOrganizationErrors[keyof ApproveOrganizationErrors];
+
+export type ApproveOrganizationResponses = {
+    /**
+     * Successful Response
+     */
+    200: OrganizationOut;
+};
+
+export type ApproveOrganizationResponse = ApproveOrganizationResponses[keyof ApproveOrganizationResponses];
+
+export type RejectOrganizationData = {
+    body?: never;
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: string;
+    };
+    query?: never;
+    url: '/api/organizations/{organization_id}/reject';
+};
+
+export type RejectOrganizationErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RejectOrganizationError = RejectOrganizationErrors[keyof RejectOrganizationErrors];
+
+export type RejectOrganizationResponses = {
+    /**
+     * Successful Response
+     */
+    200: OrganizationOut;
+};
+
+export type RejectOrganizationResponse = RejectOrganizationResponses[keyof RejectOrganizationResponses];
+
+export type ListOrganizationMembersData = {
+    body?: never;
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: string;
+    };
+    query?: {
+        /**
+         * Status
+         */
+        status?: string | null;
+    };
+    url: '/api/organizations/{organization_id}/members';
+};
+
+export type ListOrganizationMembersErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListOrganizationMembersError = ListOrganizationMembersErrors[keyof ListOrganizationMembersErrors];
+
+export type ListOrganizationMembersResponses = {
+    /**
+     * Response Listorganizationmembers
+     *
+     * Successful Response
+     */
+    200: Array<OrganizationMembershipOut>;
+};
+
+export type ListOrganizationMembersResponse = ListOrganizationMembersResponses[keyof ListOrganizationMembersResponses];
+
+export type ApproveMembershipData = {
+    body?: never;
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: string;
+        /**
+         * User Id
+         */
+        user_id: string;
+    };
+    query?: never;
+    url: '/api/organizations/{organization_id}/members/{user_id}/approve';
+};
+
+export type ApproveMembershipErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ApproveMembershipError = ApproveMembershipErrors[keyof ApproveMembershipErrors];
+
+export type ApproveMembershipResponses = {
+    /**
+     * Successful Response
+     */
+    200: OrganizationMembershipOut;
+};
+
+export type ApproveMembershipResponse = ApproveMembershipResponses[keyof ApproveMembershipResponses];
+
+export type RejectMembershipData = {
+    body?: never;
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: string;
+        /**
+         * User Id
+         */
+        user_id: string;
+    };
+    query?: never;
+    url: '/api/organizations/{organization_id}/members/{user_id}/reject';
+};
+
+export type RejectMembershipErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RejectMembershipError = RejectMembershipErrors[keyof RejectMembershipErrors];
+
+export type RejectMembershipResponses = {
+    /**
+     * Successful Response
+     */
+    200: OrganizationMembershipOut;
+};
+
+export type RejectMembershipResponse = RejectMembershipResponses[keyof RejectMembershipResponses];
+
+export type ListGroupsData = {
+    body?: never;
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: string;
+    };
+    query?: never;
+    url: '/api/organizations/{organization_id}/groups';
+};
+
+export type ListGroupsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListGroupsError = ListGroupsErrors[keyof ListGroupsErrors];
+
+export type ListGroupsResponses = {
+    /**
+     * Response Listgroups
+     *
+     * Successful Response
+     */
+    200: Array<OrganizationGroupOut>;
+};
+
+export type ListGroupsResponse = ListGroupsResponses[keyof ListGroupsResponses];
+
+export type CreateGroupData = {
+    body: CreateGroupRequest;
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: string;
+    };
+    query?: never;
+    url: '/api/organizations/{organization_id}/groups';
+};
+
+export type CreateGroupErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateGroupError = CreateGroupErrors[keyof CreateGroupErrors];
+
+export type CreateGroupResponses = {
+    /**
+     * Successful Response
+     */
+    201: OrganizationGroupOut;
+};
+
+export type CreateGroupResponse = CreateGroupResponses[keyof CreateGroupResponses];
+
+export type ListGroupMembersData = {
+    body?: never;
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: string;
+        /**
+         * Group Id
+         */
+        group_id: string;
+    };
+    query?: never;
+    url: '/api/organizations/{organization_id}/groups/{group_id}/members';
+};
+
+export type ListGroupMembersErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListGroupMembersError = ListGroupMembersErrors[keyof ListGroupMembersErrors];
+
+export type ListGroupMembersResponses = {
+    /**
+     * Response Listgroupmembers
+     *
+     * Successful Response
+     */
+    200: Array<GroupMembershipOut>;
+};
+
+export type ListGroupMembersResponse = ListGroupMembersResponses[keyof ListGroupMembersResponses];
+
+export type AddGroupMembersData = {
+    body: GroupMembersRequest;
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: string;
+        /**
+         * Group Id
+         */
+        group_id: string;
+    };
+    query?: never;
+    url: '/api/organizations/{organization_id}/groups/{group_id}/members';
+};
+
+export type AddGroupMembersErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AddGroupMembersError = AddGroupMembersErrors[keyof AddGroupMembersErrors];
+
+export type AddGroupMembersResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type AddGroupMembersResponse = AddGroupMembersResponses[keyof AddGroupMembersResponses];
+
+export type RemoveGroupMemberData = {
+    body?: never;
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: string;
+        /**
+         * Group Id
+         */
+        group_id: string;
+        /**
+         * User Id
+         */
+        user_id: string;
+    };
+    query?: never;
+    url: '/api/organizations/{organization_id}/groups/{group_id}/members/{user_id}';
+};
+
+export type RemoveGroupMemberErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RemoveGroupMemberError = RemoveGroupMemberErrors[keyof RemoveGroupMemberErrors];
+
+export type RemoveGroupMemberResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type RemoveGroupMemberResponse = RemoveGroupMemberResponses[keyof RemoveGroupMemberResponses];
